@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Live conversation - YouTube Video Q&amp;A</title>
+<style>
+:root{color-scheme:dark;color:#f1f5ff;font:15px system-ui,sans-serif}
+body{margin:0;background:transparent}main{max-width:42rem;margin:1px auto;padding:1.05rem;background:#18233a;border:1px solid #344562;border-radius:18px}
+h2{font-size:1.2rem;margin:.15rem 0 .35rem}p{line-height:1.38;margin:.45rem 0}
+.top,.buttons{display:flex;gap:.65rem;flex-wrap:wrap;align-items:center}.top{justify-content:space-between}
+.pill{background:#273550;border:1px solid #4d648e;border-radius:999px;padding:.3rem .65rem;font-variant-numeric:tabular-nums;color:#deebff}
+button{padding:.55rem .8rem;border-radius:9px;border:1px solid #7787a8;font:inherit;font-weight:600;cursor:pointer}
+#start{background:#b9ceff;color:#152347}button:disabled{opacity:.45;cursor:default}
+section{background:#111a2c;padding:.7rem .85rem;border-radius:11px;margin-top:.8rem;min-height:65px}
+#status{font-weight:650;color:#b6d6ff}a{color:#b6c9ff;margin-right:.7rem}.small{font-size:.82rem;color:#c2cbdf}
+#heard,#talk{margin:.35rem 0;max-height:5.5rem;overflow:auto;white-space:pre-wrap}#talk{color:#fff}
+html.compact body{background:transparent;color:#eaf5ee;margin:0}
+html.compact main{border:0;background:transparent;padding:0;box-shadow:none}
+html.compact h2{color:#eaf5ee;font-size:1.05rem}
+html.compact p{margin:.4rem 0}
+html.compact #start{background:#adf187;color:#15271b}
+html.compact .pill{color:#adf187}
+html.compact #stop:disabled{display:none}
+html.compact #status{color:#b5e4bb}
+</style><main>
+<div class="top"><h2>Live conversation</h2><span class="pill" id="timer" aria-label="Time remaining">15:00</span></div>
+<p>Ask about this video, then pause to hear the reply.</p>
+<div class="buttons"><button id="start">Start conversation</button><button id="stop" disabled>Stop</button></div>
+<p class="small">The mic is off until Start. Audio is streamed to Google Gemini only during the session. Stop ends the connection. Use headphones if your speaker echoes.</p>
+<section><div id="status" role="status">Mic off.</div><p id="heard"></p><p id="talk"></p><div id="sources"></div></section>
+</main>
+<script>
+if(new URLSearchParams(location.search).get('compact')==='1'){
+ document.documentElement.classList.add('compact');
+}
+const by=id=>document.getElementById(id);
+const start=by('start'), stop=by('stop'), status=by('status'), heard=by('heard'), talk=by('talk'), sources=by('sources');
+let ws, ctx, mic, proc, origin, nextTime=0, playing=new Set(), active=false, spoken='', timerId=0;
+const token=location.pathname.split('/').pop();
+function clearPlayback(){for(const sound of playing){try{sound.stop()}catch{}} playing.clear();nextTime=0;}
+function clock(seconds){
+  clearInterval(timerId);
+  const end=performance.now()+Math.max(0,seconds)*1000;
+  function tick(){
+    const left=Math.max(0,Math.ceil((end-performance.now())/1000));
+    by('timer').textContent=String(Math.floor(left/60)).padStart(2,'0')+':'+String(left%60).padStart(2,'0');
+    if(!left) cleanup('15 minutes reached. Start again for a new session.');
+  }
+  timerId=setInterval(tick,250);tick();
+}
+function cleanup(reason){
+  active=false;
+  clearInterval(timerId);
+  if(proc){proc.disconnect();proc=null}
+  if(origin){origin.disconnect();origin=null}
+  if(mic){for(const t of mic.getTracks())t.stop();mic=null}
+  clearPlayback();
+  if(ws){const s=ws;ws=null;if(s.readyState===1){s.send('stop');s.close()}else if(s.readyState===0){s.close()}}
+  if(ctx){const c=ctx;ctx=null;c.close().catch(()=>{})}
+  start.disabled=false;stop.disabled=true;status.textContent=reason;
+}
+function play(data){
+  if(!ctx||!data.byteLength)return;
+  const pcm=new Int16Array(data), a=ctx.createBuffer(1,pcm.length,24000);
+  const f=a.getChannelData(0);for(let i=0;i<pcm.length;i++)f[i]=pcm[i]/32768;
+  const n=ctx.createBufferSource();n.buffer=a;n.connect(ctx.destination);
+  const when=Math.max(ctx.currentTime+.025,nextTime);nextTime=when+a.duration;
+  playing.add(n);n.onended=()=>playing.delete(n);n.start(when);
+}
+function append(previous,value){
+  if(!value||previous.endsWith(value))return previous;
+  if(value.startsWith(previous))return value;
+  return previous+' '+value;
+}
+function receive(msg){
+  if(typeof msg.data!=='string'){status.textContent='Speaking…';play(msg.data);return}
+  const d=JSON.parse(msg.data);
+  if(d.event==='ready'){active=true;clock(d.remaining_seconds);status.textContent=d.resumed?'Reconnected. Continue speaking.':'Listening… ask your question.';}
+  if(d.event==='reconnecting'){active=false;clearPlayback();status.textContent=d.text;}
+  if(d.event==='ended'){cleanup(d.text);}
+  if(d.event==='heard'){heard.textContent=append(heard.textContent,d.text);}
+  if(d.event==='spoken'){spoken=append(spoken,d.text);talk.textContent=spoken;}
+  if(d.event==='interrupted'){clearPlayback();spoken='';heard.textContent='';talk.textContent='';sources.replaceChildren();status.textContent='Listening…';}
+  if(d.event==='turn_complete'){status.textContent='Ready for your next question.';spoken='';heard.textContent='';}
+  if(d.event==='error'||d.event==='notice'){status.textContent=d.text;}
+  if(d.event==='sources'){
+    sources.replaceChildren();
+    if(!/^[A-Za-z0-9_-]{11}$/.test(d.video_id))return;
+    for(const t of new Set(d.timestamps)){
+      if(!Number.isInteger(t)||t<0)continue;
+      const a=document.createElement('a');a.textContent=Math.floor(t/60)+':'+String(t%60).padStart(2,'0');
+      a.href='https://www.youtube.com/watch?v='+d.video_id+'&t='+t+'s';a.target='_blank';a.rel='noopener noreferrer';sources.append(a);
+    }
+  }
+}
+start.onclick=async()=>{
+  if(!navigator.mediaDevices){status.textContent='Microphone requires a local browser page.';return}
+  start.disabled=true;stop.disabled=false;status.textContent='Waiting for microphone permission…';
+  try{
+    ctx=new AudioContext();await ctx.resume();
+    const wanted=ctx;
+    const stream=await navigator.mediaDevices.getUserMedia({audio:{channelCount:1,echoCancellation:true,noiseSuppression:true}});
+    if(ctx!==wanted){for(const t of stream.getTracks())t.stop();return}
+    mic=stream;origin=ctx.createMediaStreamSource(mic);
+    const script=[
+      'class MicPCM extends AudioWorkletProcessor {',
+      'constructor(){super();this.phase=0;this.total=0;this.count=0;this.buffer=new Int16Array(320);this.pos=0;}',
+      'process(inputs){const a=inputs[0][0];if(!a)return true;',
+      'for(const v of a){this.total+=v;this.count++;this.phase+=16000;',
+      'if(this.phase>=sampleRate){this.phase-=sampleRate;const x=Math.max(-1,Math.min(1,this.total/this.count));',
+      'this.buffer[this.pos++]=x<0?x*32768:x*32767;this.total=0;this.count=0;',
+      'if(this.pos===320){const b=this.buffer.buffer;this.port.postMessage(b,[b]);this.buffer=new Int16Array(320);this.pos=0;}}}',
+      'return true;}} registerProcessor("mic-pcm",MicPCM);'
+    ].join('\n');
+    const url=URL.createObjectURL(new Blob([script],{type:'text/javascript'}));
+    try{await ctx.audioWorklet.addModule(url);}finally{URL.revokeObjectURL(url)}
+    if(ctx!==wanted)return;
+    proc=new AudioWorkletNode(ctx,'mic-pcm');origin.connect(proc);
+    const quiet=ctx.createGain();quiet.gain.value=0;proc.connect(quiet);quiet.connect(ctx.destination);
+    proc.port.onmessage=e=>{if(active&&ws&&ws.readyState===1&&ws.bufferedAmount<128000)ws.send(e.data)};
+    const conn=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/socket/'+token);ws=conn;conn.binaryType='arraybuffer';
+    conn.onmessage=receive;conn.onclose=()=>{if(ws===conn)cleanup('Disconnected. Start again to continue.');};
+    conn.onerror=()=>{if(ws===conn)cleanup('Could not connect to the live room.');};
+    status.textContent='Connecting to Gemini Live…';
+  }catch(e){cleanup('Could not start audio. Check browser microphone permission and try again.');}
+};
+stop.onclick=()=>cleanup('Mic off.');
+addEventListener('pagehide',()=>cleanup('Mic off.'));
+</script></html>
