@@ -18,6 +18,7 @@ from react_api import Handler, PORT, bridge
 SITE = os.getenv("PREVIEW_SITE_ORIGIN", "").rstrip("/")
 BACKEND = os.getenv("PREVIEW_BACKEND_ORIGIN", os.getenv("RENDER_EXTERNAL_URL", "")).rstrip("/")
 CODE = os.getenv("PREVIEW_ACCESS_CODE", "")
+BOOTSTRAP = os.getenv("PREVIEW_ALLOW_BOOTSTRAP") == "1"
 LOCAL = f"http://127.0.0.1:{PORT}"
 VOICE = re.compile(r"/(room|socket)/[A-Za-z0-9_-]{32}\Z")
 API = {"/api/video", "/api/chat", "/api/voice"}
@@ -94,7 +95,7 @@ async def http(scope, receive, send):
     headers = cap_headers(scope)
     path, method = scope["path"], scope["method"]
     if path == "/health" and method == "GET":
-        return await result(send, 200 if configured() else 503, {"ready": configured()})
+        return await result(send, 200 if configured() or BOOTSTRAP else 503, {"ready": configured()})
     if not configured() or headers.get("host") != urlsplit(BACKEND).netloc:
         return await result(send, 403, {"error": "Preview not configured."})
     if path in API:
@@ -200,11 +201,11 @@ async def app(scope, receive, send):
 
 if __name__=="__main__":
     import uvicorn
-    if not configured():
+    if not configured() and not BOOTSTRAP:
         raise SystemExit("Set the preview origins and a strong access code in the host dashboard.")
     local=ThreadingHTTPServer(("127.0.0.1",PORT),Handler)
     threading.Thread(target=local.serve_forever,daemon=True).start()
-    uvicorn.run(app,host="0.0.0.0" if os.getenv("RENDER") else "127.0.0.1",
+    uvicorn.run(app,host=os.getenv("PREVIEW_BIND_HOST") or ("0.0.0.0" if os.getenv("RENDER") else "127.0.0.1"),
                 port=int(os.getenv("PORT","8080")),lifespan="off",proxy_headers=False,
                 access_log=False,ws_max_size=8192,ws_max_queue=16,limit_concurrency=24)
 
