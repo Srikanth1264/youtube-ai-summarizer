@@ -13,7 +13,8 @@ from urllib.parse import urlsplit
 from chat_context import build_chat_memory, looks_like_followup, render_citations, retrieval_query
 from gemini_health import classify_error, user_message
 from live_room import LiveRoomBridge
-from rag import (create_answer_chain, get_index_count, get_summary_context,
+from rag import (build_transcript_index, pasted_caption_segments,
+                 create_answer_chain, get_index_count, get_summary_context,
                  prepare_video_by_id, stream_from_context, youtube_id_generator)
 from summary_context import even_sample, summary_prompt, wants_video_summary
 
@@ -103,7 +104,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.payload(415, {"error": "Expected JSON."})
         try:
             size = int(self.headers.get("Content-Length", "0"))
-            if not 0 < size <= 8192:
+            limit = 262144 if self.path == "/api/video" else 8192
+            if not 0 < size <= limit:
                 raise ValueError()
             data = json.loads(self.rfile.read(size))
             if not isinstance(data, dict):
@@ -133,7 +135,11 @@ class Handler(BaseHTTPRequestHandler):
         except (BrokenPipeError, ConnectionResetError):
             return
         except Exception as exc:
-            log.warning("React request failed: %s", classify_error(exc))
+            classification = classify_error(exc)
+            cause = type(exc.__cause__).__name__ if exc.__cause__ else "none"
+            log.warning("React request failed: %s (cause type: %s)", classification, cause)
+            if self.path == "/api/video" and classification == "transcript":
+                return self.payload(502, {"error": "The server could not fetch usable captions. Paste the YouTube transcript below to continue.", "code": "TRANSCRIPT_UNAVAILABLE"})
             return self.payload(502, {"error": user_message(exc, "Video preparation" if self.path == "/api/video" else "Live voice setup")})
 
     def load_video(self, data):
@@ -146,7 +152,16 @@ class Handler(BaseHTTPRequestHandler):
             return self.payload(400, {"error": "Paste a valid YouTube link."})
         if not isinstance(video_id, str) or not ID.fullmatch(video_id):
             return self.payload(400, {"error": "Paste a valid YouTube link."})
-        retriever = prepared(video_id)
+        supplied = "transcript" in data
+        if supplied:
+            try:
+                segments = pasted_caption_segments(data["transcript"])
+            except ValueError as exc:
+                return self.payload(400, {"error": str(exc), "code": "TRANSCRIPT_INVALID"})
+            # A pasted transcript is private to this session, never cached by public video ID.
+            retriever = build_transcript_index(segments)
+        else:
+            retriever = prepared(video_id)
         count = get_index_count(retriever)
         if not count:
             return self.payload(422, {"error": "This video has no usable transcript."})
@@ -158,7 +173,7 @@ class Handler(BaseHTTPRequestHandler):
             sessions[token] = {"video": video_id, "retriever": retriever, "messages": [], "memory": None, "lock": Lock()}
         if evicted and evicted.get("voice"):
             bridge().revoke(evicted["voice"])
-        return self.payload(200, {"session": token, "id": video_id, "chunks": count})
+        return self.payload(200, {"session": token, "id": video_id, "chunks": count, "source": "pasted" if supplied else "youtube"})
 
     def ask(self, data, session):
         q = data.get("question")
@@ -221,4 +236,3 @@ class Handler(BaseHTTPRequestHandler):
 if __name__ == "__main__":
     print(f"Ask a YouTube Video: http://localhost:{PORT}", flush=True)
     ThreadingHTTPServer(("127.0.0.1", PORT), Handler).serve_forever()
-
