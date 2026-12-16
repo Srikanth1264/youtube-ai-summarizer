@@ -1,5 +1,6 @@
 from bisect import bisect_right
 from collections.abc import Iterator
+from types import SimpleNamespace
 import os
 import re
 from urllib.parse import parse_qs, urlparse
@@ -77,6 +78,40 @@ def prepare_video_by_id(video_id: str) -> BaseRetriever:
             "Could not load English, Telugu, or Hindi captions. Try another public video."
         ) from exc
 
+    return build_transcript_index(transcript_chunks)
+
+
+_TIMESTAMP = re.compile(
+    r"^\[?(?:(\d{1,3}):)?(\d{1,3}):([0-5]\d)\]?(?:\s+|$)(.*)$"
+)
+MAX_PASTED_TRANSCRIPT = 60000
+
+
+def pasted_caption_segments(text):
+    """Preserve actual timestamps when provided; do not synthesize them."""
+    if not isinstance(text, str) or len(text) > MAX_PASTED_TRANSCRIPT:
+        raise ValueError("Paste a transcript of up to 60,000 characters.")
+    segments, timestamp = [], None
+    for line in text.splitlines():
+        line = line.strip()
+        if not line:
+            continue
+        m = _TIMESTAMP.fullmatch(line)
+        if m:
+            hours, minutes, seconds, line = m.groups()
+            if hours and int(minutes) >= 60:
+                line = m.group(0)
+            else:
+                timestamp = int(hours or 0) * 3600 + int(minutes) * 60 + int(seconds)
+        if line:
+            segments.append(SimpleNamespace(text=line, start=timestamp))
+    content = " ".join(segment.text for segment in segments)
+    if sum(x.isalnum() for x in content) < 32 or len(content.split()) < 4:
+        raise ValueError("Paste at least a few complete sentences from the transcript.")
+    return segments
+
+
+def build_transcript_index(transcript_chunks) -> BaseRetriever:
     parts, offsets, timestamps = [], [], []
     offset = 0
     for caption in transcript_chunks:
@@ -84,7 +119,7 @@ def prepare_video_by_id(video_id: str) -> BaseRetriever:
         if text:
             parts.append(text)
             offsets.append(offset)
-            timestamps.append(max(0, int(caption.start)))
+            timestamps.append(None if caption.start is None else max(0, int(caption.start)))
             offset += len(text) + 1
     if not parts:
         raise TranscriptError("No transcript text was found for this video.")
@@ -96,7 +131,9 @@ def prepare_video_by_id(video_id: str) -> BaseRetriever:
     for document in documents:
         index = document.metadata.pop("start_index", -1)
         if index >= 0:
-            document.metadata["start_seconds"] = timestamps[bisect_right(offsets, index) - 1]
+            timestamp = timestamps[bisect_right(offsets, index) - 1]
+        if timestamp is not None:
+            document.metadata["start_seconds"] = timestamp
     embeddings = GoogleGenerativeAIEmbeddings(
         model=os.getenv("GEMINI_EMBEDDING_MODEL", "gemini-embedding-2"),
         output_dimensionality=1536,

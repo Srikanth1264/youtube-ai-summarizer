@@ -76,20 +76,23 @@ def cors_headers():
             (b"access-control-allow-methods", b"POST, OPTIONS"),
             (b"access-control-allow-headers", b"content-type, x-preview-code")]
 
-async def read_json(receive):
+async def read_json(receive, limit=8192):
     body = bytearray()
     while True:
         event = await receive()
         if event["type"] != "http.request":
             raise ValueError()
         body.extend(event.get("body", b""))
-        if len(body) > 8192:
+        if len(body) > limit:
             raise ValueError()
         if not event.get("more_body"):
             obj = json.loads(body)
             if not isinstance(obj, dict):
                 raise ValueError()
-            return json.dumps(obj).encode()
+            encoded = json.dumps(obj, ensure_ascii=False).encode()
+            if len(encoded) > limit:
+                raise ValueError()
+            return encoded
 
 async def http(scope, receive, send):
     headers = cap_headers(scope)
@@ -114,7 +117,7 @@ async def http(scope, receive, send):
         if headers.get("content-type", "").split(";")[0].lower() != "application/json":
             return await result(send, 415, {"error": "JSON required."}, cors=True)
         try:
-            body = await read_json(receive)
+            body = await read_json(receive, 262144 if path == "/api/video" else 8192)
         except (ValueError, UnicodeError):
             return await result(send, 400, {"error": "Invalid request."}, cors=True)
         forwarded = {"Origin": LOCAL, "Content-Type": "application/json"}
@@ -208,4 +211,3 @@ if __name__=="__main__":
     uvicorn.run(app,host=os.getenv("PREVIEW_BIND_HOST") or ("0.0.0.0" if os.getenv("RENDER") else "127.0.0.1"),
                 port=int(os.getenv("PORT","8080")),lifespan="off",proxy_headers=False,
                 access_log=False,ws_max_size=8192,ws_max_queue=16,limit_concurrency=24)
-
