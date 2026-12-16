@@ -11,6 +11,16 @@ Paste a public YouTube link and ask questions about what was said, without watch
 - Streams cited answers. Whole-video summaries sample across the transcript; focused questions retrieve relevant chunks.
 - Uses the same transcript index in live voice mode. Pasted transcripts without timestamps are supported, but the app does not invent timestamps.
 
+## How LangChain powers the RAG pipeline
+
+**At a glance:** captions → transcript chunks → Gemini embeddings → FAISS vector index. For a focused question: question → Gemini query embedding → FAISS similarity search → relevant transcript excerpts → Gemini answer with citations.
+
+1. **Index the video.** Fetch usable YouTube captions, or accept a pasted transcript if the fetch fails. LangChain's `RecursiveCharacterTextSplitter` splits the text into overlapping chunks. Each chunk retains its source timestamp when one is available. `GoogleGenerativeAIEmbeddings` converts the chunks into vectors, and LangChain's FAISS integration stores those vectors alongside the text and metadata.
+2. **Retrieve for a question.** LangChain's FAISS retriever embeds the question (or a context-expanded query for a follow-up) with the same Gemini embedding model and searches the existing index for the three closest chunks. It does not re-embed the transcript for each question.
+3. **Generate a grounded answer.** LangChain builds a prompt from the question and the retrieved excerpts, then streams an English answer through Gemini Flash-Lite. The backend maps citation markers to actual caption times. If the transcript doesn't support an answer, the model is instructed to say so.
+
+Whole-video summaries use a separate path that reads or samples chunks across the full video rather than relying on three nearest results. The live voice mode uses the same transcript index for retrieval.
+
 ## Architecture and repository layout
 
 The React frontend is hosted on ChatGPT Sites. The Python API and WebSocket voice gateway run on Railway. **This repository currently contains the backend; the deployed React source is not included here yet.**
