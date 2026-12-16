@@ -19,7 +19,7 @@ from websockets.exceptions import ConnectionClosed
 
 logger = logging.getLogger(__name__)
 _PAGE = Path(__file__).with_name("live_room.html")
-_SECONDS = 900
+_SECONDS = 180 if os.getenv("PREVIEW_PUBLIC_DEMO") == "1" else 900
 _TOKEN_SECONDS = 1800
 _FRAME_MAX = 8192
 _TOOL = "search_video_captions"

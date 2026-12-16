@@ -18,6 +18,7 @@ from react_api import Handler, PORT, bridge
 SITE = os.getenv("PREVIEW_SITE_ORIGIN", "").rstrip("/")
 BACKEND = os.getenv("PREVIEW_BACKEND_ORIGIN", os.getenv("RENDER_EXTERNAL_URL", "")).rstrip("/")
 CODE = os.getenv("PREVIEW_ACCESS_CODE", "")
+PUBLIC_DEMO = os.getenv("PREVIEW_PUBLIC_DEMO") == "1"
 BOOTSTRAP = os.getenv("PREVIEW_ALLOW_BOOTSTRAP") == "1"
 LOCAL = f"http://127.0.0.1:{PORT}"
 VOICE = re.compile(r"/(room|socket)/[A-Za-z0-9_-]{32}\Z")
@@ -26,6 +27,9 @@ WINDOW = deque()
 STARTS = deque()
 TRIES = deque()
 MAX_CALLS = 35
+PUBLIC_LIMITS = {"/api/video": 20, "/api/chat": 80, "/api/voice": 30}
+PUBLIC_DAILY = {path: deque() for path in PUBLIC_LIMITS}
+PUBLIC_VOICE_STARTS = deque()
 PAGE = Path(__file__).with_name("live_room.html")
 
 def trusted_origin(value):
@@ -44,7 +48,7 @@ def permit(queue, limit, seconds=3600):
     return True
 
 def configured():
-    return trusted_origin(SITE) and trusted_origin(BACKEND) and len(CODE) >= 20
+    return trusted_origin(SITE) and trusted_origin(BACKEND) and (PUBLIC_DEMO or len(CODE) >= 20)
 
 def valid_code(value):
     return len(value) <= 256 and hmac.compare_digest(value.encode(), CODE.encode())
@@ -108,7 +112,7 @@ async def http(scope, receive, send):
             return await result(send, 204, cors=True)
         if method != "POST":
             return await result(send, 405, {"error": "Use POST."}, cors=True)
-        if not valid_code(headers.get("x-preview-code", "")):
+        if not PUBLIC_DEMO and not valid_code(headers.get("x-preview-code", "")):
             if not permit(TRIES, 8, 60):
                 return await result(send, 429, {"error": "Too many attempts. Wait a minute."}, cors=True)
             return await result(send, 401, {"error": "Check your preview access code."}, cors=True)
@@ -120,6 +124,8 @@ async def http(scope, receive, send):
             body = await read_json(receive, 262144 if path == "/api/video" else 8192)
         except (ValueError, UnicodeError):
             return await result(send, 400, {"error": "Invalid request."}, cors=True)
+        if PUBLIC_DEMO and not permit(PUBLIC_DAILY[path], PUBLIC_LIMITS[path], 86400):
+            return await result(send, 429, {"error": "The public demo has reached its daily limit. Try again later."}, cors=True)
         forwarded = {"Origin": LOCAL, "Content-Type": "application/json"}
         async with httpx.AsyncClient(timeout=httpx.Timeout(100,connect=5),trust_env=False) as client:
             try:
@@ -165,7 +171,7 @@ async def socket(scope, receive, send):
     if (not configured() or headers.get("origin")!=BACKEND or
             headers.get("host")!=urlsplit(BACKEND).netloc or not VOICE.fullmatch(path) or
             not path.startswith("/socket/") or not bridge().usable(path.rsplit("/",1)[-1]) or
-            not permit(STARTS,8)):
+            not (permit(PUBLIC_VOICE_STARTS,6,86400) if PUBLIC_DEMO else permit(STARTS,8))):
         return await send({"type":"websocket.close","code":1008})
     b=bridge()
     try:
