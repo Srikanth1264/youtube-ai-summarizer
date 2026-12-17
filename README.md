@@ -1,8 +1,16 @@
 # YouTube AI Summarizer
 
-Paste a public YouTube link and ask questions about what was said, without watching the whole video. The app answers in English using the transcript, and links to the supporting moments when timestamps are available.
+Paste a public YouTube link, then ask about the video by text or voice. Get an English answer grounded in the transcript, with links to the moments that support it when timestamps are available.
 
 **[Try the live demo](https://youtube-ai-summarizer-srikanth.aquaticrain32.chatgpt.site)** — no account or access code required. Load a video, then ask a text question or start a live voice session. Public voice sessions are limited to ten minutes, and the demo has shared usage limits.
+
+## Problem statement
+
+The answer you need might be 47 minutes into a two-hour podcast. Finding it shouldn't mean watching the whole episode or scrubbing through the timeline hoping to land on the right moment. The same problem comes up with long lectures, tutorials, and interviews.
+
+## How this project solves it
+
+Paste the YouTube link and ask a question in your own words. The app splits the video's captions into chunks, embeds them with Gemini, and indexes them in FAISS. It then embeds your question and uses similarity search to find the most relevant passages, even if you don't use the speaker's exact words. Gemini answers in English from those passages and links to the supporting timestamps when available. You can jump straight to the relevant moment, ask a follow-up, or request a summary of the whole video.
 
 ## What it does
 
