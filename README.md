@@ -38,6 +38,17 @@ The React frontend is hosted on ChatGPT Sites. The Python API and WebSocket voic
 
 The app uses Gemini 3.5 Flash-Lite for text, Gemini Embedding 2 for embeddings, and Gemini 3.8 Live for live audio. The hosting notes for Render, Alwaysdata, and Back4app describe earlier deployment experiments; they are not the current production setup.
 
+## Run the offline regression tests
+
+In a Python virtual environment, install dependencies and run:
+
+```sh
+python -m pip install -r requirements.txt
+python -m unittest discover -v
+```
+
+The tests use synthetic transcripts and fake services. They cover caption selection, retrieval context, timestamp citations, retries, summaries, and voice grounding. No API key is required.
+
 ## Run a local backend smoke check
 
 With Docker running, build and start the backend from this repository:

@@ -1,0 +1,92 @@
+[
+  {
+    "language": "English",
+    "kind": "direct",
+    "caption": "The library opened late because a power cable was damaged. Staff repaired it and reopened at noon.",
+    "question": "What opened late?",
+    "expected": "The library; cites S1"
+  },
+  {
+    "language": "English",
+    "kind": "summary",
+    "caption": "The library opened late because a power cable was damaged. Staff repaired it and reopened at noon.",
+    "question": "Summarize this video in one sentence.",
+    "expected": "The library opened late due to a damaged cable; cites S1"
+  },
+  {
+    "language": "English",
+    "kind": "follow_up",
+    "caption": "The library opened late because a power cable was damaged. Staff repaired it and reopened at noon.",
+    "question": "Why did that happen?",
+    "expected": "The damaged power cable; cites S1",
+    "previous_question": "What happened to the library?",
+    "previous_answer": "The library opened late."
+  },
+  {
+    "language": "English",
+    "kind": "unanswerable",
+    "caption": "The library opened late because a power cable was damaged. Staff repaired it and reopened at noon.",
+    "question": "What was the repair technician's name?",
+    "expected": "I don't have enough information to answer."
+  },
+  {
+    "language": "Telugu",
+    "kind": "direct",
+    "caption": "\u0c35\u0c3f\u0c26\u0c4d\u0c2f\u0c41\u0c24\u0c4d \u0c15\u0c47\u0c2c\u0c41\u0c32\u0c4d \u0c26\u0c46\u0c2c\u0c4d\u0c2c\u0c24\u0c3f\u0c28\u0c21\u0c02 \u0c35\u0c32\u0c4d\u0c32 \u0c17\u0c4d\u0c30\u0c02\u0c25\u0c3e\u0c32\u0c2f\u0c02 \u0c06\u0c32\u0c38\u0c4d\u0c2f\u0c02\u0c17\u0c3e \u0c24\u0c46\u0c30\u0c3f\u0c1a\u0c3f\u0c02\u0c26\u0c3f.",
+    "question": "What opened late?",
+    "expected": "The library; cites S1"
+  },
+  {
+    "language": "Telugu",
+    "kind": "summary",
+    "caption": "\u0c35\u0c3f\u0c26\u0c4d\u0c2f\u0c41\u0c24\u0c4d \u0c15\u0c47\u0c2c\u0c41\u0c32\u0c4d \u0c26\u0c46\u0c2c\u0c4d\u0c2c\u0c24\u0c3f\u0c28\u0c21\u0c02 \u0c35\u0c32\u0c4d\u0c32 \u0c17\u0c4d\u0c30\u0c02\u0c25\u0c3e\u0c32\u0c2f\u0c02 \u0c06\u0c32\u0c38\u0c4d\u0c2f\u0c02\u0c17\u0c3e \u0c24\u0c46\u0c30\u0c3f\u0c1a\u0c3f\u0c02\u0c26\u0c3f.",
+    "question": "Summarize this video in one sentence.",
+    "expected": "The library opened late due to a damaged cable; cites S1"
+  },
+  {
+    "language": "Telugu",
+    "kind": "follow_up",
+    "caption": "\u0c35\u0c3f\u0c26\u0c4d\u0c2f\u0c41\u0c24\u0c4d \u0c15\u0c47\u0c2c\u0c41\u0c32\u0c4d \u0c26\u0c46\u0c2c\u0c4d\u0c2c\u0c24\u0c3f\u0c28\u0c21\u0c02 \u0c35\u0c32\u0c4d\u0c32 \u0c17\u0c4d\u0c30\u0c02\u0c25\u0c3e\u0c32\u0c2f\u0c02 \u0c06\u0c32\u0c38\u0c4d\u0c2f\u0c02\u0c17\u0c3e \u0c24\u0c46\u0c30\u0c3f\u0c1a\u0c3f\u0c02\u0c26\u0c3f.",
+    "question": "Why did that happen?",
+    "expected": "The damaged power cable; cites S1",
+    "previous_question": "What happened to the library?",
+    "previous_answer": "The library opened late."
+  },
+  {
+    "language": "Telugu",
+    "kind": "unanswerable",
+    "caption": "\u0c35\u0c3f\u0c26\u0c4d\u0c2f\u0c41\u0c24\u0c4d \u0c15\u0c47\u0c2c\u0c41\u0c32\u0c4d \u0c26\u0c46\u0c2c\u0c4d\u0c2c\u0c24\u0c3f\u0c28\u0c21\u0c02 \u0c35\u0c32\u0c4d\u0c32 \u0c17\u0c4d\u0c30\u0c02\u0c25\u0c3e\u0c32\u0c2f\u0c02 \u0c06\u0c32\u0c38\u0c4d\u0c2f\u0c02\u0c17\u0c3e \u0c24\u0c46\u0c30\u0c3f\u0c1a\u0c3f\u0c02\u0c26\u0c3f.",
+    "question": "What was the repair technician's name?",
+    "expected": "I don't have enough information to answer."
+  },
+  {
+    "language": "Hindi",
+    "kind": "direct",
+    "caption": "\u092c\u093f\u091c\u0932\u0940 \u0915\u0940 \u0915\u0947\u092c\u0932 \u0916\u0930\u093e\u092c \u0939\u094b\u0928\u0947 \u0915\u0947 \u0915\u093e\u0930\u0923 \u092a\u0941\u0938\u094d\u0924\u0915\u093e\u0932\u092f \u0926\u0947\u0930 \u0938\u0947 \u0916\u0941\u0932\u093e\u0964",
+    "question": "What opened late?",
+    "expected": "The library; cites S1"
+  },
+  {
+    "language": "Hindi",
+    "kind": "summary",
+    "caption": "\u092c\u093f\u091c\u0932\u0940 \u0915\u0940 \u0915\u0947\u092c\u0932 \u0916\u0930\u093e\u092c \u0939\u094b\u0928\u0947 \u0915\u0947 \u0915\u093e\u0930\u0923 \u092a\u0941\u0938\u094d\u0924\u0915\u093e\u0932\u092f \u0926\u0947\u0930 \u0938\u0947 \u0916\u0941\u0932\u093e\u0964",
+    "question": "Summarize this video in one sentence.",
+    "expected": "The library opened late due to a damaged cable; cites S1"
+  },
+  {
+    "language": "Hindi",
+    "kind": "follow_up",
+    "caption": "\u092c\u093f\u091c\u0932\u0940 \u0915\u0940 \u0915\u0947\u092c\u0932 \u0916\u0930\u093e\u092c \u0939\u094b\u0928\u0947 \u0915\u0947 \u0915\u093e\u0930\u0923 \u092a\u0941\u0938\u094d\u0924\u0915\u093e\u0932\u092f \u0926\u0947\u0930 \u0938\u0947 \u0916\u0941\u0932\u093e\u0964",
+    "question": "Why did that happen?",
+    "expected": "The damaged power cable; cites S1",
+    "previous_question": "What happened to the library?",
+    "previous_answer": "The library opened late."
+  },
+  {
+    "language": "Hindi",
+    "kind": "unanswerable",
+    "caption": "\u092c\u093f\u091c\u0932\u0940 \u0915\u0940 \u0915\u0947\u092c\u0932 \u0916\u0930\u093e\u092c \u0939\u094b\u0928\u0947 \u0915\u0947 \u0915\u093e\u0930\u0923 \u092a\u0941\u0938\u094d\u0924\u0915\u093e\u0932\u092f \u0926\u0947\u0930 \u0938\u0947 \u0916\u0941\u0932\u093e\u0964",
+    "question": "What was the repair technician's name?",
+    "expected": "I don't have enough information to answer."
+  }
+]
