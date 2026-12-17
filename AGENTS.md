@@ -4,6 +4,7 @@
 YouTube AI Summarizer answers questions about public YouTube videos in English. The Python backend uses LangChain, Gemini embeddings, and FAISS. Gemini Live uses the same transcript evidence for voice answers.
 
 ## Code map
+- `react_ui/`: React/Vite frontend; editable source is in `src/`.
 - `rag.py`, `caption_tracks.py`: caption selection, ingestion, chunking, embeddings, and retrieval.
 - `summary_context.py`, `chat_context.py`: full-video summary context, follow-up memory, and citations.
 - `react_api.py`, `hosted_preview.py`: local API and hosted HTTP/WebSocket gateway.
@@ -11,6 +12,7 @@ YouTube AI Summarizer answers questions about public YouTube videos in English. 
 - `gemini_health.py`: API error handling and retries.
 
 ## Checks
+- Build the React frontend from `react_ui/` with `npm ci` and `npm run build`.
 - Install Python dependencies with `python -m pip install -r requirements.txt` in a virtual environment.
 - Run offline regression tests with `python -m unittest discover -v` from the repository root.
 - See the README for Docker startup and live smoke checks. Run live checks only with public data and explicitly configured credentials.

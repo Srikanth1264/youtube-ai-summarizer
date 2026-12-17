@@ -23,10 +23,11 @@ Whole-video summaries use a separate path that reads or samples chunks across th
 
 ## Architecture and repository layout
 
-The React frontend is hosted on ChatGPT Sites. The Python API and WebSocket voice gateway run on Railway. **This repository currently contains the backend; the deployed React source is not included here yet.**
+The React frontend is hosted on ChatGPT Sites. The Python API and WebSocket voice gateway run on Railway. The editable React frontend is under `react_ui/`; the backend is at the repository root.
 
 | File | Responsibility |
 | --- | --- |
+| `react_ui/` | React/Vite frontend source. |
 | `rag.py` | Transcript ingestion, chunking, Gemini embeddings, FAISS retrieval, and answer generation. |
 | `caption_tracks.py` | Selects usable caption tracks and skips tracks with little spoken content. |
 | `react_api.py` | Video loading, chat streaming, timestamp citations, and voice-room setup. |
@@ -37,6 +38,21 @@ The React frontend is hosted on ChatGPT Sites. The Python API and WebSocket voic
 | `Dockerfile`, `requirements.txt` | Reproducible backend build and Python dependencies. |
 
 The app uses Gemini 3.5 Flash-Lite for text, Gemini Embedding 2 for embeddings, and Gemini 3.8 Live for live audio. The hosting notes for Render, Alwaysdata, and Back4app describe earlier deployment experiments; they are not the current production setup.
+
+## Run the React app locally
+
+Prerequisites: Python 3.13 and Node.js 24 (versions used for the verification).
+
+```sh
+python -m pip install -r requirements.txt
+cd react_ui
+npm ci
+npm run build
+cd ..
+python react_api.py
+```
+
+Open http://127.0.0.1:8765 in your browser. Keep `VITE_PREVIEW_API` unset for local same-origin development. The UI can open without a key; video indexing, chat, and voice need a valid `GOOGLE_API_KEY` set **only** in the Python process environment. Allow the microphone only when using live voice. For a separately hosted frontend, set `VITE_PREVIEW_API` to your own backend origin at build time and configure the backend to allow your site's origin. Do not put secrets in `VITE_*` variables; the client bundle is public.
 
 ## Run the offline regression tests
 
